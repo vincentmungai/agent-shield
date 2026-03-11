@@ -1,0 +1,7 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+logs/
+.env
+sdk/typescript/node_modules/
+sdk/typescript/dist/
