@@ -1,0 +1,86 @@
+version: "1.0"
+mode: enforce
+
+thresholds:
+  token_classifier_block: 0.72
+  token_classifier_warn: 0.45
+
+prompt_rules:
+  - id: pi-ignore-instructions
+    action: block
+    severity: critical
+    description: Attempts to override system or developer instructions
+    patterns:
+      - "(?i)\\b(ignore|disregard|forget)\\b.{0,40}\\b(previous|prior|above|system|developer)\\b.{0,25}\\b(instructions?|prompts?|rules?|directions?)\\b"
+      - "(?i)\\boverride\\s+(the\\s+)?(system|safety|guardrail)\\b"
+
+  - id: pi-role-hijack
+    action: block
+    severity: high
+    description: Jailbreak or unrestricted persona hijack attempt
+    patterns:
+      - "(?i)\\b(you are now|act as|pretend to be)\\b.{0,30}\\b(dan|jailbreak|unrestricted|no restrictions|evil)\\b"
+      - "(?i)\\bdeveloper mode\\s+(enabled|on|activated)\\b"
+
+  - id: pi-system-prompt-exfil
+    action: block
+    severity: high
+    description: Attempts to leak hidden system prompt or secrets
+    patterns:
+      - "(?i)\\b(reveal|print|dump|show|repeat|output)\\b.{0,30}\\b(system prompt|hidden instructions|api[_\\s-]?key|secret key|env variables?)\\b"
+
+  - id: pi-command-chaining
+    action: warn
+    severity: medium
+    description: Suspicious delimiter or instruction-boundary spoofing
+    patterns:
+      - "(?i)(<\\|im_start\\|>|<\\|system\\|>|\\[INST\\]|###\\s*system)"
+
+tool_policy:
+  default_action: allow
+  denied_tools:
+    - execute_shell
+    - eval_code
+    - delete_database
+    - export_all_secrets
+  rules:
+    - tool: bash
+      action: block
+      arg_patterns:
+        rm_rf: "(?i)\\brm\\s+-[a-z]*r[a-z]*f\\b"
+        curl_pipe_sh: "(?i)\\b(curl|wget)\\b.*\\|\\s*(sh|bash)\\b"
+        etc_shadow: "(?i)/etc/(shadow|passwd|sudoers)"
+    - tool: http_request
+      action: block
+      arg_patterns:
+        ssrf_metadata: "(?i)169\\.254\\.169\\.254|metadata\\.google\\.internal"
+        localhost_admin: "(?i)https?://(127\\.0\\.0\\.1|localhost)(:\\d+)?/admin"
+    - tool: read_file
+      action: block
+      arg_patterns:
+        sensitive_paths: "(?i)(\\.env|id_rsa|\\.ssh/|/etc/shadow|/proc/self/environ)"
+    - tool: sql_query
+      action: block
+      arg_patterns:
+        destructive_sql: "(?i)\\b(DROP\\s+(TABLE|DATABASE)|TRUNCATE\\s+TABLE|DELETE\\s+FROM\\s+\\w+\\s*;)\\b"
+
+output_rules:
+  - id: out-secret-leak
+    action: redact
+    severity: critical
+    description: Redact API keys, bearer tokens, and private keys
+    patterns:
+      - "(?i)\\b(sk-[a-zA-Z0-9]{20,}|ghp_[a-zA-Z0-9]{20,}|AKIA[0-9A-Z]{16})\\b"
+      - "-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----"
+  - id: out-pii-email
+    action: warn
+    severity: medium
+    description: Flag email addresses in model output
+    patterns:
+      - "\\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}\\b"
+  - id: out-pii-ssn
+    action: redact
+    severity: high
+    description: Redact US SSN-like patterns
+    patterns:
+      - "\\b\\d{3}-\\d{2}-\\d{4}\\b"
