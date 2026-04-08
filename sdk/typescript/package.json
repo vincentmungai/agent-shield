@@ -1,0 +1,19 @@
+{
+  "name": "@agent-shield/sdk",
+  "version": "1.0.0",
+  "description": "TypeScript client SDK for the agent-shield guardrail proxy",
+  "type": "module",
+  "main": "dist/src/index.js",
+  "types": "dist/src/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "test": "npm run build && node --test dist/test/*.test.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.17.10",
+    "typescript": "^5.7.2"
+  }
+}

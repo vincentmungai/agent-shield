@@ -1,0 +1,19 @@
+services:
+  agent-shield:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      SHIELD_POLICY_PATH: /app/policies/default.yaml
+      SHIELD_AUDIT_LOG: /app/logs/audit.jsonl
+      SHIELD_LOG_ALL: "false"
+      UPSTREAM_LLM_URL: ${UPSTREAM_LLM_URL:-}
+      UPSTREAM_API_KEY: ${UPSTREAM_API_KEY:-}
+    volumes:
+      - ./policies:/app/policies:ro
+      - ./logs:/app/logs
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
